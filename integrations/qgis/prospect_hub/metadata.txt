@@ -1,0 +1,12 @@
+[general]
+name=Prospect Hub
+qgisMinimumVersion=3.22
+description=Load Prospect Hub layers into QGIS from a running OGC API - Features service or from the local Python package.
+version=0.1.0
+author=Michele Vittorio
+email=362507641+mvittorio-dev@users.noreply.github.com
+about=Adds a menu under Plugins > Prospect Hub. "Connect to service" adds every collection of a prospecthub OGC API - Features service as a live layer (OAPIF provider). "Build layers locally" runs the prospecthub package in QGIS's Python and adds the results as temporary GeoJSON layers.
+tracker=https://github.com/mvittorio-dev/prospect-hub/issues
+repository=https://github.com/mvittorio-dev/prospect-hub
+tags=oil and gas,ogc api,geojson
+experimental=True

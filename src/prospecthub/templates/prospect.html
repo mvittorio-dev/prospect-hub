@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block content %}
+{% set v = p.latest %}{% set r = v.results %}
+<h2>{{ p.name }} <span class="mut">v{{ v.version }} · {{ p.status }} · {{ p.basin }} / {{ p.block }}</span></h2>
+{% if user.role in ('editor','admin') %}<a class="btn" href="/prospects/{{ p.id }}/edit">New version</a>{% endif %}
+<div class="card kpis">
+<div class="kpi"><b>{{ "%.0f"|format(r.pg*100) }}%</b>geological chance of success</div>
+<div class="kpi"><b>{{ "%.0f"|format(r.recoverable.P90) }} / {{ "%.0f"|format(r.recoverable.P50) }} / {{ "%.0f"|format(r.recoverable.P10) }}</b>recoverable P90 / P50 / P10 ({{ r.unit }})</div>
+<div class="kpi"><b>{{ "%.0f"|format(r.recoverable.mean) }}</b>mean success volume ({{ r.unit }})</div>
+<div class="kpi"><b>{{ "%.0f"|format(r.risked_mean_recoverable) }}</b>risked mean ({{ r.unit }})</div>
+{% if r.emv_musd is defined %}<div class="kpi"><b>{{ "%.1f"|format(r.emv_musd) }}</b>EMV (MUSD)</div>{% endif %}
+</div>
+<div class="card"><b>In place</b> P90 / P50 / P10: {{ "%.0f"|format(r.in_place.P90) }} / {{ "%.0f"|format(r.in_place.P50) }} / {{ "%.0f"|format(r.in_place.P10) }} {{ r.unit }}
+· P10/P90 ratio {{ "%.1f"|format(r.p10_p90_ratio) }} · {{ r.iterations }} Monte Carlo iterations</div>
+<h3>Version history</h3><table><tr><th>Version</th><th>Author</th><th>Date</th><th>Note</th><th>Pg</th><th>Rec. mean</th></tr>
+{% for x in versions %}<tr><td>v{{ x.version }}</td><td>{{ x.author }}</td><td>{{ x.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+<td>{{ x.note }}</td><td>{{ "%.0f"|format(x.results.pg*100) }}%</td><td>{{ "%.0f"|format(x.results.recoverable.mean) }} {{ x.results.unit }}</td></tr>{% endfor %}</table>
+<h3>Discussion</h3>
+{% for c in p.comments %}<div class="card"><b>{{ c.author }}</b> <span class="mut">{{ c.created_at.strftime('%Y-%m-%d %H:%M') }}</span><br>{{ c.text }}</div>{% endfor %}
+<form method="post" action="/prospects/{{ p.id }}/comments"><textarea name="text" rows="2" cols="80" required></textarea><br><button class="btn">Comment</button></form>
+<h3>Audit trail</h3><table><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr>
+{% for a in log %}<tr><td>{{ a.at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ a.username }}</td><td>{{ a.action }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</table>
+{% endblock %}

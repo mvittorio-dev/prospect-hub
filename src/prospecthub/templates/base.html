@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{% block title %}Prospect Hub{% endblock %}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#1d2433;--mut:#5b6478;--line:#e3e7ee;--acc:#1f5fbf}
+body{font-family:system-ui,sans-serif;margin:0;color:var(--ink);background:#fafbfc}
+header{background:#14213d;color:#fff;padding:10px 24px;display:flex;gap:18px;align-items:center}
+header a{color:#fff;text-decoration:none}header .sp{flex:1}
+main{max-width:1180px;margin:20px auto;padding:0 20px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left}th{background:#f2f4f8}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:12px 0}
+.kpis{display:flex;gap:12px;flex-wrap:wrap}.kpi{min-width:150px}.kpi b{display:block;font-size:22px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:7px 14px;text-decoration:none;cursor:pointer}
+input,select,textarea{padding:6px;border:1px solid #c7cedb;border-radius:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 16px}
+.grid label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+.mut{color:var(--mut);font-size:13px}.err{color:#b00020}
+</style></head><body>
+<header><a href="/"><b>Prospect Hub</b></a><a href="/">Prospects</a>
+{% if user and user.role in ('editor','admin') %}<a href="/prospects/new">New prospect</a>{% endif %}
+<a href="/export/prospects.csv">CSV</a><a href="/export/prospects.geojson">GeoJSON</a><a href="/ogc/">OGC API</a>
+<span class="sp"></span>{% if user %}<span>{{ user.username }} ({{ user.role }})</span> <a href="/logout">Log out</a>{% endif %}</header>
+<main>{% block content %}{% endblock %}</main>
+<footer class="mut" style="text-align:center;margin:30px">Volumes are prospective resources (SPE-PRMS): unrisked
+unless stated, always reported with their chance of success.</footer>
+</body></html>

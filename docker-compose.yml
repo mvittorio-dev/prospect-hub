@@ -1,0 +1,18 @@
+# Prospect Hub with PostgreSQL. Put it behind your HTTPS reverse proxy / SSO.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: prospecthub
+      POSTGRES_USER: prospecthub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+  app:
+    build: .
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgresql+psycopg://prospecthub:${POSTGRES_PASSWORD}@db/prospecthub
+      PROSPECTHUB_SECRET: ${PROSPECTHUB_SECRET:?set PROSPECTHUB_SECRET in .env}
+    ports: ["127.0.0.1:8000:8000"]
+volumes:
+  pgdata:

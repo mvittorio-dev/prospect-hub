@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prospect-hub"
+version = "0.1.0"
+description = "Self-hosted web app for teams to share, version and risk oil and gas prospects: Monte Carlo volumes, chance of success, EMV, portfolio, audit trail and GIS service"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Michele Vittorio"}]
+requires-python = ">=3.10"
+keywords = ["oil-and-gas", "exploration", "prospect-evaluation", "risk-analysis", "monte-carlo", "fastapi", "gis", "portfolio"]
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "sqlalchemy>=2.0",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "httpx>=0.27"]
+postgres = ["psycopg[binary]>=3.1"]
+gis = ["geopandas>=0.14", "pyarrow>=14"]
+
+[project.scripts]
+prospecthub = "prospecthub.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mvittorio-dev/prospect-hub"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+prospecthub = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

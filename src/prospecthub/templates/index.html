@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block content %}
+<h2>Prospect inventory</h2>
+{% for unit, s in port.items() %}
+<div class="card kpis">
+<div class="kpi"><b>{{ s.prospects }}</b>active {{ unit }} prospects</div>
+<div class="kpi"><b>{{ "%.2f"|format(s.expected_discoveries) }}</b>expected discoveries</div>
+<div class="kpi"><b>{{ "%.0f"|format(s.p_no_discovery*100) }}%</b>chance of no discovery</div>
+<div class="kpi"><b>{{ "%.0f"|format(s.total.mean) }}</b>risked mean {{ unit }}</div>
+<div class="kpi"><b>{{ "%.0f"|format(s.total.P10) }}</b>portfolio P10 {{ unit }}</div>
+</div>{% endfor %}
+<table><tr><th>Name</th><th>Basin / block</th><th>Play</th><th>Status</th><th>Pg</th>
+<th>Recoverable P90 / P50 / P10</th><th>Risked mean</th><th>EMV (MUSD)</th><th>Version</th></tr>
+{% for r in rows %}<tr><td><a href="/prospects/{{ r.id }}">{{ r.name }}</a></td><td>{{ r.basin }} / {{ r.block }}</td>
+<td>{{ r.play }}</td><td>{{ r.status }}</td><td>{{ "%.0f"|format((r.pg or 0)*100) }}%</td>
+<td>{{ "%.0f"|format(r.rec_p90 or 0) }} / {{ "%.0f"|format(r.rec_p50 or 0) }} / {{ "%.0f"|format(r.rec_p10 or 0) }} {{ r.unit }}</td>
+<td>{{ "%.0f"|format(r.risked_mean or 0) }} {{ r.unit }}</td><td>{{ "%.1f"|format(r.emv_musd) if r.emv_musd is not none else "" }}</td>
+<td>v{{ r.version }}</td></tr>{% else %}<tr><td colspan="9" class="mut">No prospects yet.</td></tr>{% endfor %}
+</table>
+<p class="mut">Portfolio statistics assume independent prospects; prospects sharing play risk are correlated in reality.</p>
+{% endblock %}

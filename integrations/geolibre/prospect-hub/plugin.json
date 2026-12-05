@@ -1,0 +1,10 @@
+{
+  "id": "prospect-hub",
+  "name": "Prospect Hub",
+  "version": "0.1.0",
+  "description": "Load Prospect Hub layers from a prospecthub OGC API - Features service or a GeoJSON URL.",
+  "entry": "index.js",
+  "engines": [
+    "maplibre"
+  ]
+}

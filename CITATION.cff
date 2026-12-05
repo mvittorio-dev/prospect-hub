@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "prospect-hub: Self-hosted web app for exploration teams to share, version and risk oil and gas prospects: Monte Carlo volumetrics, chance of success, expected value, portfolio view, audit trail, role-based access and an OGC API feature service for ArcGIS Pro, QGIS and GeoLibre"
+authors:
+  - family-names: Vittorio
+    given-names: Michele
+    orcid: "https://orcid.org/0000-0002-4980-8452"
+version: 0.1.0
+date-released: "2026-12-05"
+license: MIT
+repository-code: "https://github.com/mvittorio-dev/prospect-hub"
+keywords: ["oil-and-gas", "exploration", "prospect-evaluation", "risk-analysis", "monte-carlo", "fastapi", "gis", "portfolio"]
