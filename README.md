@@ -62,9 +62,9 @@ Prospects without coordinates are kept in the register but left off the map. See
 
 ## References
 
-- Otis, R. M., & Schneidermann, N. (1997). A process for evaluating exploration prospects. *AAPG Bulletin*, 81(7), 1087–1109.
+- Otis, R. M., & Schneidermann, N. (1997). A process for evaluating exploration prospects. *AAPG Bulletin*, 81(7), 1087–1109. https://doi.org/10.1306/522B49F1-1727-11D7-8645000102C1865D
   The structured prospect-evaluation process (geological risk factors, probabilistic volumes, economics on a consistent basis) that the data model and `evaluation.py` follow.
-- Rose, P. R. (2001). *Risk Analysis and Management of Petroleum Exploration Ventures* (AAPG Methods in Exploration 12). American Association of Petroleum Geologists.
+- Rose, P. R. (2001). *Risk Analysis and Management of Petroleum Exploration Ventures* (AAPG Methods in Exploration 12). American Association of Petroleum Geologists. https://doi.org/10.1306/Mth12792
   Standard reference for chance of success, expected value and portfolio thinking; the basis of the EMV and portfolio calculations.
 - Society of Petroleum Engineers et al. (2018). *Petroleum Resources Management System* (PRMS, revised June 2018).
   Defines prospective resources and how they must be reported, which the app's labels and warnings follow.
