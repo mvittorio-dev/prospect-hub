@@ -32,7 +32,7 @@ To try the numbers below: `pip install -e ".[dev]"` and `python examples/demo.py
 4. Monte Carlo evaluation;
 5. new `ProspectVersion` and `AuditLog` row, written in the same transaction.
 
-If validation fails, the request stops before the transaction, so no version and no audit entry are written.
+A version check against `expected_version` runs before step 3 (see [Concurrent edits](#concurrent-edits)). If validation fails, the request stops before the transaction, so no version and no audit entry are written.
 
 ---
 
@@ -84,15 +84,17 @@ Results are *prospective resources* under the SPE-PRMS. They must never be added
 - **Roles:** `viewer < editor < admin`; every route declares its minimum role with `Depends(need(...))`. Viewers read and comment, editors create and version, admins manage users and read the audit log.
 - **Audit trail:** every create and update writes an `AuditLog` row in the same transaction as the change. Versions are append-only, so any number shown to an investment committee can be reproduced.
 
-### Known limitation: concurrent edits
+### Concurrent edits
 
-`save_version()` computes the new version number as `latest + 1` in Python, and the schema has no unique constraint on `(prospect_id, version)`. If two editors save the same prospect at the same moment, both can write the same version number. SQLite serialises writes at the file level, which does not prevent this logical race.
+Two people can open the same prospect and save at the same time. Three safeguards keep versions consistent:
 
-Fixes, from simplest:
+1. **Version check (optimistic locking).** The edit form carries the version it was opened at, and API clients can send `"expected_version": N` with `PUT /api/prospects/{id}`. If someone else has saved since, the app answers HTTP 409 Conflict and nothing is written; the user reloads, reviews the other change and saves again. API clients that omit `expected_version` are not checked, so older scripts keep working.
+2. **Unique version numbers.** The database has a unique constraint on `(prospect_id, version)`, and the next number is read from the database at save time. If two saves still race, the second commit fails and is reported as a 409.
+3. **Older databases.** For a database created before the constraint existed, the app adds a unique index on start-up. If that database already holds duplicate version numbers, it leaves them untouched and prints a warning listing them, so an admin can review them.
 
-1. a unique constraint on `(prospect_id, version)`, so the second write fails and the user retries;
-2. optimistic locking: the client sends the version it edited (an `If-Match` header or an `expected_version` field) and the server answers HTTP 409 Conflict if the prospect has moved on;
-3. `SELECT ... FOR UPDATE` on the prospect row in PostgreSQL, taken only for the write, after the Monte Carlo has run.
+### Input checks
+
+Inputs of the wrong type or shape (text where a number is expected, a range with one value, NaN or infinite values, unknown risk factor names, a negative dry-hole cost, latitude or longitude out of range, an unknown status) are rejected with HTTP 422 and a readable message, from the API and the web forms alike. A risk factor left out counts as 1.0 (not risked), as in the default inputs, and is stored explicitly so the saved version shows every factor.
 
 ### Before a real deployment
 

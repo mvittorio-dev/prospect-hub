@@ -23,6 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+import math
+
 import numpy as np
 
 Z90 = 1.2815515655446004          # standard normal quantile for 90%
@@ -81,10 +83,46 @@ class ProspectInputs:
 
     @classmethod
     def from_dict(cls, d: dict) -> "ProspectInputs":
+        """Build inputs from a JSON-like dict. Raises ``ValueError`` with a readable message
+        for values of the wrong type or shape, so the API can answer 422 instead of 500."""
+        if not isinstance(d, dict):
+            raise ValueError("inputs must be an object")
         known = {k: d[k] for k in cls.__dataclass_fields__ if k in d}
+        errs = []
         for k in ("grv_mcm", "ntg", "porosity", "sw", "recovery"):
             if k in known:
-                known[k] = tuple(float(v) for v in known[k])
+                try:
+                    v = tuple(float(x) for x in known[k])
+                    if len(v) != 2:
+                        raise ValueError
+                    known[k] = v
+                except (TypeError, ValueError):
+                    errs.append(f"{k} must be a pair of numbers [P90, P10]")
+        for k in ("fvf", "npv_success_musd", "dry_hole_cost_musd"):
+            if known.get(k) is not None:
+                try:
+                    known[k] = float(known[k])
+                except (TypeError, ValueError):
+                    errs.append(f"{k} must be a number")
+        if "fluid" in known and not isinstance(known["fluid"], str):
+            errs.append("fluid must be 'oil' or 'gas'")
+        if "risk" in known:
+            r = known["risk"]
+            if not isinstance(r, dict):
+                errs.append("risk must be an object with the factors " + ", ".join(RISK_FACTORS))
+            else:
+                unknown = sorted(set(r) - set(RISK_FACTORS))
+                if unknown:
+                    errs.append(f"unknown risk factor(s) {unknown}; use {RISK_FACTORS}")
+                risk = {}
+                for k in RISK_FACTORS:          # a factor left out is not risked (1.0), as by default
+                    try:
+                        risk[k] = float(r.get(k, 1.0))
+                    except (TypeError, ValueError):
+                        errs.append(f"risk factor {k} must be a number")
+                known["risk"] = risk
+        if errs:
+            raise ValueError("; ".join(errs))
         return cls(**known)
 
     def validate(self) -> List[str]:
@@ -93,6 +131,9 @@ class ProspectInputs:
             errs.append("fluid must be 'oil' or 'gas'")
         for k in ("grv_mcm", "ntg", "porosity", "sw", "recovery"):
             p90, p10 = getattr(self, k)
+            if not (math.isfinite(p90) and math.isfinite(p10)):
+                errs.append(f"{k}: values must be finite numbers")
+                continue
             try:
                 if k == "grv_mcm":
                     _check_range(k, p90, p10, lo=1e-12)
@@ -102,11 +143,19 @@ class ProspectInputs:
                     _check_range(k, p90, p10, 0.0, 1.0)
             except ValueError as e:
                 errs.append(str(e))
-        if not self.fvf > 0:
+        if not (math.isfinite(self.fvf) and self.fvf > 0):
             errs.append("fvf must be positive")
         for k, v in self.risk.items():
-            if not 0 <= v <= 1:
+            if k not in RISK_FACTORS:
+                errs.append(f"unknown risk factor {k}")
+            elif not (math.isfinite(v) and 0 <= v <= 1):
                 errs.append(f"risk factor {k} must be in [0, 1]")
+        for k in ("npv_success_musd", "dry_hole_cost_musd"):
+            v = getattr(self, k)
+            if v is not None and not math.isfinite(v):
+                errs.append(f"{k} must be a finite number")
+        if self.dry_hole_cost_musd is not None and self.dry_hole_cost_musd < 0:
+            errs.append("dry_hole_cost_musd must not be negative")
         return errs
 
 

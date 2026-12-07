@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block content %}
 <h2>{{ "Edit " ~ p.name if p else "New prospect" }}</h2>
 <form method="post" class="card">
+{% if p and p.latest %}<input type="hidden" name="base_version" value="{{ p.latest.version }}">{% endif %}
 <div class="grid">
 <label>Name<input name="name" required value="{{ p.name if p else '' }}"></label>
 <label>Basin<input name="basin" value="{{ p.basin if p else '' }}"></label>

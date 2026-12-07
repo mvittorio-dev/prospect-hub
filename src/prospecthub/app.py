@@ -16,7 +16,8 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from .db import ROLES, STATUSES, AuditLog, Comment, Prospect, ProspectVersion, User, make_session_factory, utcnow
 from .evaluation import RISK_FACTORS, ProspectInputs, evaluate, portfolio
@@ -68,13 +69,59 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
         s.add(AuditLog(username=user.username, action=action, prospect_id=pid, detail=detail))
 
     # ------------------------------------------------------------------ core operations
+    def check_base_version(p: Prospect, expected) -> None:
+        """Optimistic locking: refuse a save made from an out-of-date copy of the prospect.
+
+        ``expected`` is the version the user was editing (``expected_version`` in the API,
+        the hidden ``base_version`` field in the edit form). Omitted means "don't check",
+        which keeps older API clients working; the unique constraint still applies.
+        """
+        if expected in (None, ""):
+            return
+        try:
+            expected = int(expected)
+        except (TypeError, ValueError):
+            raise HTTPException(422, "expected_version must be an integer")
+        current = p.latest.version if p.latest else 0
+        if expected != current:
+            raise HTTPException(409, f"prospect was changed by someone else: you edited v{expected}, "
+                                     f"the latest is v{current}. Reload, review the changes and save again.")
+
+    def check_fields(name=None, status=None, lon=None, lat=None) -> None:
+        if name is not None and not str(name).strip():
+            raise HTTPException(422, "name is required")
+        if status is not None and status not in STATUSES:
+            raise HTTPException(422, f"status must be one of {STATUSES}")
+        for label, v, lim in (("lon", lon, 180), ("lat", lat, 90)):
+            if v is None:
+                continue
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise HTTPException(422, f"{label} must be a number")
+            if not -lim <= v <= lim:
+                raise HTTPException(422, f"{label} must be between -{lim} and {lim}")
+
+    def commit_or_conflict(s) -> None:
+        """Commit; if another save took the same version number first, report a conflict."""
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()
+            raise HTTPException(409, "prospect was changed by someone else at the same time. "
+                                     "Reload, review the changes and save again.")
+
     def save_version(s, p: Prospect, user: User, inputs: dict, note: str):
-        inp = ProspectInputs.from_dict(inputs)
+        try:
+            inp = ProspectInputs.from_dict(inputs)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
         errs = inp.validate()
         if errs:
             raise HTTPException(422, "; ".join(errs))
         results = evaluate(inp)
-        n = (p.latest.version + 1) if p.versions else 1
+        # Read the latest number from the database, not the in-memory list, so the
+        # constraint is what decides between two simultaneous saves.
+        n = (s.scalar(select(func.max(ProspectVersion.version))
+                      .where(ProspectVersion.prospect_id == p.id)) or 0) + 1
         p.versions.append(ProspectVersion(version=n, author=user.username, note=note,
                                           inputs=inputs, results=results))
         p.updated_at = utcnow()
@@ -140,15 +187,12 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
             p = Prospect(**{k: body.get(k) for k in ("name", "basin", "block", "play", "lon", "lat")
                             if body.get(k) is not None}, status=body.get("status", "lead"),
                          owner=user.username)
-            if not p.name:
-                raise HTTPException(422, "name is required")
-            if p.status not in STATUSES:
-                raise HTTPException(422, f"status must be one of {STATUSES}")
+            check_fields(name=p.name or "", status=p.status, lon=p.lon, lat=p.lat)
             s.add(p)
             s.flush()
             save_version(s, p, user, body.get("inputs", {}), body.get("note", "initial version"))
             audit(s, user, "create", p.id, p.name)
-            s.commit()
+            commit_or_conflict(s)
             return summary(p)
 
     @app.get("/api/prospects/{pid}")
@@ -162,11 +206,11 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
     def api_update(pid: int, body: dict, user: User = Depends(need("editor"))):
         with Session() as s:
             p = get_prospect(s, pid)
+            check_base_version(p, body.get("expected_version"))
+            check_fields(**{k: body[k] for k in ("name", "status", "lon", "lat") if k in body})
             changed = []
             for k in ("name", "basin", "block", "play", "status", "lon", "lat"):
                 if k in body and getattr(p, k) != body[k]:
-                    if k == "status" and body[k] not in STATUSES:
-                        raise HTTPException(422, f"status must be one of {STATUSES}")
                     changed.append(f"{k}: {getattr(p, k)} -> {body[k]}")
                     setattr(p, k, body[k])
             if "inputs" in body:
@@ -174,7 +218,7 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
                 changed.append(f"new version v{n}")
             p.updated_at = utcnow()
             audit(s, user, "update", p.id, "; ".join(changed) or "no change")
-            s.commit()
+            commit_or_conflict(s)
             return summary(p)
 
     @app.get("/api/prospects/{pid}/versions")
@@ -251,7 +295,13 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
                                                           "statuses": STATUSES, **ctx})
 
     def form_inputs(form) -> dict:
-        f = lambda k: float(form[k])
+        def f(k):
+            try:
+                return float(form[k])
+            except KeyError:
+                raise HTTPException(422, f"{k} is required")
+            except (TypeError, ValueError):
+                raise HTTPException(422, f"{k} must be a number")
         d = {"fluid": form.get("fluid", "oil"), "fvf": f("fvf"),
              "risk": {k: f(f"risk_{k}") for k in RISK_FACTORS}}
         for k in RANGE_FIELDS:
@@ -261,8 +311,13 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
                 d[k] = f(k)
         return d
 
-    def opt_float(v):
-        return None if v in (None, "") else float(v)
+    def opt_float(v, label="value"):
+        if v in (None, ""):
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            raise HTTPException(422, f"{label} must be a number")
 
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
@@ -297,15 +352,17 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
     @app.post("/prospects/new")
     async def new_submit(request: Request, user: User = Depends(need("editor"))):
         form = await request.form()
+        lon, lat = opt_float(form.get("lon"), "lon"), opt_float(form.get("lat"), "lat")
+        check_fields(name=form.get("name", ""), status=form.get("status", "lead"), lon=lon, lat=lat)
         with Session() as s:
-            p = Prospect(name=form["name"], basin=form.get("basin", ""), block=form.get("block", ""),
+            p = Prospect(name=form["name"].strip(), basin=form.get("basin", ""), block=form.get("block", ""),
                          play=form.get("play", ""), status=form.get("status", "lead"),
-                         lon=opt_float(form.get("lon")), lat=opt_float(form.get("lat")), owner=user.username)
+                         lon=lon, lat=lat, owner=user.username)
             s.add(p)
             s.flush()
             save_version(s, p, user, form_inputs(form), form.get("note", "initial version"))
             audit(s, user, "create", p.id, p.name)
-            s.commit()
+            commit_or_conflict(s)
             return RedirectResponse(f"/prospects/{p.id}", 303)
 
     @app.get("/prospects/{pid}", response_class=HTMLResponse)
@@ -326,14 +383,17 @@ def create_app(database_url: Optional[str] = None) -> FastAPI:
     @app.post("/prospects/{pid}/edit")
     async def edit_submit(pid: int, request: Request, user: User = Depends(need("editor"))):
         form = await request.form()
+        lon, lat = opt_float(form.get("lon"), "lon"), opt_float(form.get("lat"), "lat")
         with Session() as s:
             p = get_prospect(s, pid)
+            check_base_version(p, form.get("base_version"))
+            check_fields(name=form.get("name", p.name), status=form.get("status", p.status), lon=lon, lat=lat)
             for k in ("name", "basin", "block", "play", "status"):
                 setattr(p, k, form.get(k, getattr(p, k)))
-            p.lon, p.lat = opt_float(form.get("lon")), opt_float(form.get("lat"))
+            p.lon, p.lat = lon, lat
             n = save_version(s, p, user, form_inputs(form), form.get("note", ""))
             audit(s, user, "update", p.id, f"new version v{n}: {form.get('note', '')}")
-            s.commit()
+            commit_or_conflict(s)
         return RedirectResponse(f"/prospects/{pid}", 303)
 
     @app.post("/prospects/{pid}/comments")
