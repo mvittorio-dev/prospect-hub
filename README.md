@@ -60,6 +60,10 @@ Prospects without coordinates are kept in the register but left off the map. See
 - Risk factors are multiplied as independent probabilities, and the portfolio treats prospects as independent. Prospects sharing a play are correlated in reality. Handle shared play risk deliberately, as Rose (2001) describes, before relying on portfolio probabilities.
 - Volumes are prospective resources in the SPE-PRMS sense: report them with their chance of success, and never add them to reserves or contingent resources.
 
+## Learning with this repo
+
+If you are studying exploration risk or building data applications, this repo doubles as a course module: Monte Carlo volumetrics and chance of success, shared play risk, and the engineering behind authentication, audit trails and concurrent edits. The questions and exercises are in [LEARNING.md](LEARNING.md), with answer sketches you can open after trying them. Corrections and better answers are welcome.
+
 ## References
 
 - Otis, R. M., & Schneidermann, N. (1997). A process for evaluating exploration prospects. *AAPG Bulletin*, 81(7), 1087–1109. https://doi.org/10.1306/522B49F1-1727-11D7-8645000102C1865D
