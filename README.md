@@ -62,7 +62,7 @@ Prospects without coordinates are kept in the register but left off the map. See
 
 ## Technical notes
 
-How the app is built, what the Monte Carlo evaluation assumes (and where independence assumptions understate risk), the security design, and a known limitation with concurrent edits. See [TECHNICAL_NOTES.md](TECHNICAL_NOTES.md).
+How the app is built, what the Monte Carlo evaluation assumes (and where independence assumptions understate risk), the security design, and how simultaneous edits and bad input are handled. See [TECHNICAL_NOTES.md](TECHNICAL_NOTES.md).
 
 ## References
 
